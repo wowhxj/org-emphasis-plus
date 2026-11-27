@@ -1,0 +1,69 @@
+#+title: org-emphasis-plus
+#+author: Randolph
+
+English | [[file:README_zh.org][简体中文]]
+
+Native space-free CJK emphasis support for Org mode — keeping editor font-lock, Org AST parsing/export, and interactive editing consistent, with zero-overhead teardown when disabled.
+
+* Why?
+
+By default, Org mode requires ASCII whitespace or ASCII punctuation outside emphasis markers (=*bold*=, =/italic/=, =_underline_=, =+strike+=, ==verbatim==, =~code~=). In Chinese and other CJK text without spaces between words:
+
+#+begin_src org
+我们的=强调=是无法渲染的，因为=强调=和其他中文之间没有加空格。
+#+end_src
+
+With =org-emphasis-plus-mode= enabled, you can write CJK emphasis naturally without adding spaces or zero-width spaces (=U+200B=):
+
+- *Font-lock rendering*: Highlights all six emphasis markers and fixes the closing-marker re-entry bug in =org-do-emphasis-faces= where text between consecutive space-free spans (e.g. =我想知道*上海*和*北京*哪里的人口更多=) was mistakenly highlighted. Also supports nested emphasis inside non-verbatim spans while protecting verbatim/code content.
+- *Org export & AST parsing*: Synchronizes =org-element--parse-generic-emphasis= (which Org 9.7+ hardcodes independently of =org-emphasis-regexp-components=), so HTML, LaTeX, Markdown, ox-hugo, and =org-element-context= (used by packages like =org-appear=) all match the same rules.
+- *Interactive editing*: Updates =org-emphasis-regexp-components= so =org-emphasize= (=C-c C-x C-f=) wraps CJK text without inserting unwanted spaces.
+- *Targeted CJK boundaries*: Default borders cover CJK characters and Chinese/fullwidth punctuation without interfering with ASCII identifiers (=foo_bar_baz=, =a=b=c=), URLs (=https://example.com/a/b=), Latin accented letters, or unpaired Org subscripts (=中文_下标=).
+- *Zero-overhead toggle*: Disabling =org-emphasis-plus-mode= removes all advice, restores the original =org-emphasis-regexp-components=, and refreshes Org caches and font-lock.
+- *Legacy =U+200B= cleanup*: Built-in interactive commands to count and clean legacy zero-width spaces next to emphasis markers.
+
+* Installation
+
+** Emacs 30+ (=use-package= with =:vc=)
+
+#+begin_src emacs-lisp
+(use-package org-emphasis-plus
+  :vc (:url "https://github.com/wowhxj/org-emphasis-plus" :rev :newest)
+  :after org
+  :config
+  (org-emphasis-plus-mode 1))
+#+end_src
+
+** Emacs 29+ (=package-vc-install=)
+
+#+begin_src emacs-lisp
+(package-vc-install "https://github.com/wowhxj/org-emphasis-plus")
+#+end_src
+
+Then enable it in your configuration:
+
+#+begin_src emacs-lisp
+(with-eval-after-load 'org
+  (require 'org-emphasis-plus)
+  (org-emphasis-plus-mode 1))
+#+end_src
+
+* Customization
+
+| Option | Description | Default |
+|--------+-------------+---------|
+| =org-emphasis-plus-extra-pre-chars= | Extra characters allowed before an opening emphasis marker | =org-emphasis-plus-default-cjk-chars= |
+| =org-emphasis-plus-extra-post-chars= | Extra characters allowed after a closing emphasis marker | =org-emphasis-plus-default-cjk-chars= |
+| =org-emphasis-plus-zwsp-skip-blocks= | Skip =src/example/export/verse= blocks when cleaning =U+200B= | =t= |
+
+Updating the border options via =customize= or =setopt= automatically reapplies the rules and refreshes open Org buffers when =org-emphasis-plus-mode= is active.
+
+* Zero-Width Space (=U+200B=) Cleanup Commands
+
+- =M-x org-emphasis-plus-count-zwsp=: Count total =U+200B= characters and those adjacent to emphasis markers in the active region or buffer.
+- =M-x org-emphasis-plus-clean-zwsp-buffer=: Remove =U+200B= characters immediately adjacent to emphasis markers (=* / _ + = ~=). With prefix argument =C-u=, removes all =U+200B= characters in the target range. Respects =org-emphasis-plus-zwsp-skip-blocks=.
+- =M-x org-emphasis-plus-clean-zwsp-directory=: Recursively clean =.org= files under a directory, writing back only files that actually changed.
+
+* License
+
+GPL-3.0-or-later.

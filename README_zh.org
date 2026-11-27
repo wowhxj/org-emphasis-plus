@@ -1,0 +1,69 @@
+#+title: org-emphasis-plus
+#+author: Randolph
+
+[[file:README.org][English]] | 简体中文
+
+让 Org mode 原生支持*无空格中文/CJK 强调语法*，同时保持编辑器高亮、Org AST 解析/导出、交互式编辑三层一致，并支持零开销开关恢复。
+
+* 解决什么问题？
+
+默认情况下，Org mode 要求强调标记（=*bold*=、=/italic/=、=_underline_=、=+strike+=、==verbatim==、=~code~=）外侧必须是 ASCII 空白或 ASCII 标点：
+
+#+begin_src org
+我们的=强调=是无法渲染的，因为=强调=和其他中文之间没有加空格。
+#+end_src
+
+开启 =org-emphasis-plus-mode= 后，无需加空格、也无需插入零宽空格（=U+200B=）：
+
+- *编辑器高亮*：正常渲染所有 6 种强调标记，并修复了原生 =org-do-emphasis-faces= 在无空格中文下把闭合标记误当成下一个起始标记的问题（例如 =我想知道*上海*和*北京*哪里的人口更多=）。同时支持非 verbatim 强调内的嵌套高亮，并保护 verbatim/code 内容不被误高亮。
+- *Org 导出与 AST 解析*：同步扩展 =org-element--parse-generic-emphasis=（Org 9.7+ 已硬编码该函数的边界规则，不再读取 =org-emphasis-regexp-components=），使 HTML、LaTeX、Markdown、ox-hugo 等所有导出后端以及 =org-element-context=（如 =org-appear=）一致生效。
+- *交互式编辑*：同步更新 =org-emphasis-regexp-components=，使用 =org-emphasize=（=C-c C-x C-f=）包裹中文时不再自动补空格。
+- *精准不误伤*：默认边界限定为 CJK 字符及中文/全角标点，不影响英文标识符（=foo_bar_baz=、=a=b=c=）、URL（=https://example.com/a/b=）、拉丁重音字母及未成对的 Org 下标（=中文_下标= 仍回退为下标）。
+- *零开销关闭*：关闭 =org-emphasis-plus-mode= 时彻底移除全部 advice、恢复原始 =org-emphasis-regexp-components= 并刷新缓存与高亮。
+- *零宽空格清理工具*：内置命令用于统计和清理历史文档中遗留的 =U+200B= 字符。
+
+* 安装与启用
+
+** Emacs 30+（=use-package= 搭配 =:vc=）
+
+#+begin_src emacs-lisp
+(use-package org-emphasis-plus
+  :vc (:url "https://github.com/wowhxj/org-emphasis-plus" :rev :newest)
+  :after org
+  :config
+  (org-emphasis-plus-mode 1))
+#+end_src
+
+** Emacs 29+（=package-vc-install=）
+
+#+begin_src emacs-lisp
+(package-vc-install "https://github.com/wowhxj/org-emphasis-plus")
+#+end_src
+
+随后在配置中启用：
+
+#+begin_src emacs-lisp
+(with-eval-after-load 'org
+  (require 'org-emphasis-plus)
+  (org-emphasis-plus-mode 1))
+#+end_src
+
+* 配置选项
+
+| 变量 | 说明 | 默认值 |
+|------+------+--------|
+| =org-emphasis-plus-extra-pre-chars= | 允许紧邻起始强调标记前的额外字符类 | =org-emphasis-plus-default-cjk-chars=（CJK 汉字/假名/谚文 + 中文/全角标点） |
+| =org-emphasis-plus-extra-post-chars= | 允许紧邻闭合强调标记后的额外字符类 | =org-emphasis-plus-default-cjk-chars= |
+| =org-emphasis-plus-zwsp-skip-blocks= | 清理 =U+200B= 时是否跳过 =src/example/export/verse= 代码块 | =t= |
+
+通过 =customize= 或 =setopt= 修改边界选项时，如果 =org-emphasis-plus-mode= 处于开启状态会自动重新应用并刷新已打开的 Org buffer。
+
+* 零宽空格（=U+200B=）清理命令
+
+- =M-x org-emphasis-plus-count-zwsp=：统计当前选区或 buffer 中的 =U+200B= 总数，以及其中紧邻强调标记的数量。
+- =M-x org-emphasis-plus-clean-zwsp-buffer=：默认仅清理紧邻强调标记（=* / _ + = ~=）两侧的 =U+200B=；带前缀参数 =C-u= 时清理目标范围内的全部 =U+200B=（默认均跳过代码块）。
+- =M-x org-emphasis-plus-clean-zwsp-directory=：递归清理指定目录下所有 =.org= 文件中的 =U+200B=，仅写回实际发生变更的文件。
+
+* 许可证
+
+GPL-3.0-or-later。
